@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dusun Harapan — Colony Sim</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #1a2a1a; font-family: "Segoe UI", system-ui, sans-serif; color: #f2ead8; }
+  #stage { position: relative; width: 1280px; height: 720px; margin: 0 auto; background: #2a3a24; overflow: hidden; }
+  /* ---- Bar atas: sumber daya, hari/musim, kontrol waktu, target ---- */
+  #topbar {
+    position: absolute; left: 0; top: 0; width: 1280px; height: 56px;
+    background: linear-gradient(#3a2a18, #2e2113); border-bottom: 3px solid #d9a53d;
+    display: flex; align-items: center; gap: 6px; padding: 0 8px; z-index: 5;
+  }
+  #title { font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #ffd23d; white-space: nowrap; }
+  #title small { display: block; font-size: 10px; color: #c9b088; letter-spacing: 2px; }
+  .res { background: #1e150a; border: 1px solid #6a5230; border-radius: 8px; padding: 3px 7px; text-align: center; min-width: 64px; }
+  .res .lbl { font-size: 10px; color: #c9b088; letter-spacing: 1px; }
+  .res .val { font-size: 15px; font-weight: 800; color: #fff; }
+  .res .val small { font-size: 11px; color: #c9b088; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
+  #daybox { background: #1e150a; border: 1px solid #6a5230; border-radius: 8px; padding: 4px 10px; text-align: center; min-width: 148px; }
+  #daybox .d { font-size: 15px; font-weight: 800; color: #fff; }
+  #daybox .s { font-size: 11px; color: #ffd23d; }
+  #clockbar { width: 120px; height: 7px; background: #0a0f1e; border-radius: 4px; margin-top: 3px; overflow: hidden; }
+  #clockfill { height: 100%; background: linear-gradient(90deg, #ffd23d, #ff9a3d); width: 25%; }
+  #objective { font-size: 11px; line-height: 1.35; color: #ffe9a0; background: #24301a; border: 1px solid #5a7a3a; border-radius: 8px; padding: 4px 8px; width: 208px; flex: none; }
+  #objective b { color: #ffd23d; }
+  .tbtn {
+    background: #4a3a20; color: #ffd23d; border: 1px solid #8a6a30; border-radius: 7px;
+    font-size: 14px; font-weight: 800; padding: 6px 8px; cursor: pointer; min-width: 36px;
+  }
+  .tbtn.on { background: #ffd23d; color: #2e2113; }
+  .tbtn:hover { border-color: #ffd23d; }
+  /* ---- Panel kiri: ramalan + daftar penduduk + log ---- */
+  .side {
+    position: absolute; top: 64px; width: 216px; z-index: 4;
+    background: rgba(20, 28, 16, 0.92); border: 1px solid #5a7a3a; border-radius: 10px; padding: 8px 10px;
+  }
+  #left { left: 8px; }
+  #right { right: 8px; }
+  .side h2 { font-size: 12px; letter-spacing: 2px; color: #ffd23d; margin-bottom: 5px; border-bottom: 1px solid #4a5a3a; padding-bottom: 3px; }
+  .side h2:not(:first-child) { margin-top: 10px; }
+  #forecast div { font-size: 12.5px; line-height: 1.5; color: #ffe9a0; }
+  #forecast div.warn { color: #ff9a7a; font-weight: 700; }
+  #popList div { font-size: 12.5px; line-height: 1.55; color: #e8e0c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #popList b { color: #fff; }
+  #log div { font-size: 11.5px; line-height: 1.45; color: #b8c8a8; margin-bottom: 2px; }
+  #infoBox { font-size: 13px; line-height: 1.55; color: #e8e0c8; min-height: 120px; }
+  #infoBox b { color: #ffd23d; }
+  #infoBox .big { font-size: 16px; font-weight: 800; color: #fff; }
+  #infoBox .desc { font-size: 12px; color: #c9b088; margin-top: 4px; }
+  .buybtn {
+    background: #ffd23d; color: #2e2113; border: none; border-radius: 6px;
+    font-size: 12px; font-weight: 800; padding: 6px 9px; cursor: pointer; margin: 2px 2px 2px 0;
+  }
+  .buybtn:hover { background: #ffe27a; }
+  /* ---- Peta ---- */
+  #game { position: absolute; left: 232px; top: 64px; width: 816px; height: 612px; background: #79b34a; z-index: 1; }
+  /* ---- Dock bangun: terbuka di atas peta ---- */
+  #dock {
+    position: absolute; left: 232px; top: 580px; width: 816px; height: 96px; z-index: 6;
+    background: rgba(24, 20, 10, 0.93); border-top: 3px solid #d9a53d; border-radius: 10px 10px 0 0;
+    padding: 6px 8px; display: flex; gap: 6px; align-items: stretch;
+  }
+  #dock .dockTitle { width: 74px; flex: none; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #ffd23d; line-height: 1.4; padding-top: 4px; }
+  .bcard {
+    flex: 1; background: #2e2113; border: 2px solid #6a5230; border-radius: 8px; padding: 5px 6px;
+    cursor: pointer; text-align: center; color: #f2ead8; min-width: 0;
+  }
+  .bcard:hover { border-color: #ffd23d; }
+  .bcard.sel { border-color: #ffd23d; background: #4a3410; box-shadow: 0 0 0 2px #ffd23d inset; }
+  .bcard.locked { opacity: 0.45; }
+  .bcard .nm { font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bcard .cost { font-size: 11px; color: #ffd23d; margin-top: 2px; }
+  .bcard .job { font-size: 10px; color: #b8c8a8; margin-top: 2px; }
+  .bcard .key { font-size: 10px; color: #8a7a5a; margin-top: 2px; }
+  /* ---- Banner event + pedagang + menang/kalah ---- */
+  #banner {
+    position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 8;
+    background: #7a1e10; border: 2px solid #ffd23d; border-radius: 8px; padding: 7px 16px;
+    font-size: 15px; font-weight: 800; color: #fff; display: none; text-align: center; max-width: 700px;
+  }
+  #banner small { display: block; font-size: 12px; font-weight: 400; color: #ffe9a0; }
+  #trader {
+    position: absolute; left: 50%; top: 200px; transform: translateX(-50%); z-index: 9;
+    background: #2e2113; border: 3px solid #ffd23d; border-radius: 12px; padding: 16px 20px;
+    width: 380px; text-align: center; display: none;
+  }
+  #trader h3 { color: #ffd23d; font-size: 18px; margin-bottom: 6px; }
+  #trader p { font-size: 14px; line-height: 1.5; margin-bottom: 10px; }
+  #trader .btn, #endcard .btn {
+    background: #ffd23d; color: #2e2113; border: none; border-radius: 8px;
+    font-size: 15px; font-weight: 800; padding: 9px 18px; cursor: pointer; margin: 0 4px;
+  }
+  #trader .btn.ghost, #endcard .btn.ghost { background: #4a3a20; color: #ffd23d; }
+  #endcard {
+    position: absolute; left: 50%; top: 190px; transform: translateX(-50%); z-index: 10;
+    background: rgba(20, 28, 16, 0.97); border: 3px solid #ffd23d; border-radius: 14px; padding: 22px 28px;
+    width: 460px; text-align: center; display: none;
+  }
+  #endcard h3 { font-size: 26px; color: #ffd23d; margin-bottom: 8px; }
+  #endcard p { font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
+  #hint { position: absolute; left: 232px; bottom: 4px; z-index: 3; font-size: 11px; color: #9ab088; }
+  #selftest { position: absolute; left: 8px; bottom: 8px; z-index: 20; font-size: 12px; color: #fff; background: #000; padding: 4px 8px; display: none; white-space: pre; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="topbar">
+    <div id="title">DUSUN HARAPAN<small>COLONY SIM</small></div>
+    <div class="res"><div class="lbl"><span class="dot" style="background:#8a5a2e"></span>KAYU</div><div class="val" id="rWood">20</div></div>
+    <div class="res"><div class="lbl"><span class="dot" style="background:#9a9a92"></span>BATU</div><div class="val" id="rStone">10</div></div>
+    <div class="res"><div class="lbl"><span class="dot" style="background:#e8c83d"></span>MAKANAN</div><div class="val" id="rFood">40</div></div>
+    <div class="res"><div class="lbl"><span class="dot" style="background:#4a90c9"></span>AIR</div><div class="val" id="rWater">20</div></div>
+    <div class="res"><div class="lbl"><span class="dot" style="background:#ffd23d"></span>EMAS</div><div class="val" id="rGold">0</div></div>
+    <div class="res"><div class="lbl"><span class="dot" style="background:#d95f8e"></span>PENDUDUK</div><div class="val" id="rPop">4<small> / 4</small></div></div>
+    <div id="daybox"><div class="d" id="dayLabel">Hari 1</div><div class="s" id="seasonLabel">Musim Hijau</div><div id="clockbar"><div id="clockfill"></div></div></div>
+    <div id="objective">TARGET: <b>12 penduduk</b> + <b>200 makanan</b> sblm <b>Hari 30</b><br><span id="objProg">Penduduk 4/12 &middot; Makanan 40/200</span></div>
+    <button class="tbtn" id="btnPause" title="Spasi: jeda / lanjut">&#10074;&#10074;</button>
+    <button class="tbtn on" id="btn1x" title="Kecepatan 1x">1x</button>
+    <button class="tbtn" id="btn2x" title="Kecepatan 2x">2x</button>
+    <button class="tbtn" id="btn4x" title="Kecepatan 4x">4x</button>
+    <button class="tbtn" id="btnMute" title="M: suara nyala/mati">&#9834;</button>
+  </div>
+
+  <div class="side" id="left">
+    <h2>RAMALAN</h2>
+    <div id="forecast"></div>
+    <h2>PENDUDUK</h2>
+    <div id="popList"></div>
+    <h2>KABAR DUSUN</h2>
+    <div id="log"></div>
+  </div>
+
+  <canvas id="game" width="816" height="612"></canvas>
+
+  <div class="side" id="right">
+    <h2>INFO</h2>
+    <div id="infoBox">Klik penduduk atau bangunan untuk melihat detailnya di sini.<br><br>Klik kartu bangunan di bawah, lalu klik petak di peta untuk membangun.</div>
+  </div>
+
+  <div id="dock"><div class="dockTitle">BANGUN<br>(B)</div></div>
+
+  <div id="banner"></div>
+
+  <div id="trader">
+    <h3>PEDAGANG KELILING</h3>
+    <p id="tradeText"></p>
+    <p style="font-size:12px;color:#c9b088">Tawaran ini hilang di akhir hari. Emas bisa dipakai membeli kayu dan batu saat krisis (di Pasar).</p>
+    <button class="btn" id="btnTrade">TERIMA TAWARAN</button>
+    <button class="btn ghost" id="btnTradeNo">NANTI</button>
+  </div>
+
+  <div id="endcard">
+    <h3 id="endTitle"></h3>
+    <p id="endText"></p>
+    <button class="btn" id="btnAgain">MAIN LAGI</button>
+  </div>
+
+  <div id="hint">Klik petak: bangun &middot; Klik penduduk: info &middot; 1-8 pilih bangunan &middot; Spasi jeda &middot; +/- kecepatan &middot; M suara &middot; Esc batal</div>
+  <div id="selftest"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
